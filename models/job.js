@@ -1,52 +1,77 @@
 import jobs from '../jobs.json' with { type: 'json' }
+import { db } from '../db/database.js'
 import { DEFAULTS } from '../config.js'
 
 export class JobModel {
   static async getAll({ text, type, level, limit = DEFAULTS.LIMIT_PAGINATION, offset = DEFAULTS.LIMIT_OFFSET, technology }) {
-    let filteredJobs = jobs
+    let query = `
+      SELECT j.*, GROUP.CONCAT(jt.technology) AS technologies
+      FROM jobs j
+      JOIN job_technologies jt ON j.id = jt.job_id
+    `
+    
+    const conditions = []
+    const params = []
 
-    if (text) {
-      const searchTerm = text.toLowerCase()
-      filteredJobs = filteredJobs.filter(job =>
-        job.titulo.toLowerCase().includes(searchTerm) || job.descripcion.toLowerCase.includes(searchTerm)
-      )
-    }
+    // if (text) {
+    //   const searchTerm = text.toLowerCase()
+    //   filteredJobs = filteredJobs.filter(job =>
+    //     job.titulo.toLowerCase().includes(searchTerm) || job.descripcion.toLowerCase().includes(searchTerm)
+    //   )
+    // }
 
     if (technology) {
-      filteredJobs = filteredJobs.filter(job =>
-        job.data.technology.includes(technology.toLowerCase())
-      )
+      conditions.push(``)
+      params.push(technology)
     }
 
     if (type) {
-      filteredJobs = filteredJobs.filter(job =>
-        job.data.modalidad === type.toLowerCase()
-      )
+      conditions.push(``)
+      params.push(type)
     }
 
     if (level) {
-      filteredJobs = filteredJobs.filter(job =>
-        job.data.nivel === level.toLowerCase()
-      )
+      conditions.push(``)
+      params.push(level)
     }
 
-    const limitNumber = Number(limit)
-    const offsetNumber = Number(offset)
-
-    const paginatedJobs = filteredJobs.slice(offsetNumber, offsetNumber + limitNumber)
-
-    return { 
-      total: jobs.length, 
-      limitNumber: limitNumber,
-      offsetNumber: offsetNumber,
-      results: paginatedJobs.length,
-      jobs: paginatedJobs
+    if (conditions.length > 0) {
+      query += 'WHERE' + conditions.join(' AND ')
     }
+
+    // const limitNumber = Number(limit)
+    // const offsetNumber = Number(offset)
+
+    // const paginatedJobs = filteredJobs.slice(offsetNumber, offsetNumber + limitNumber)
+
+    query += 'GROUP BY j.id'
+
+    const rows = db.prepare(query).all(...params)
+    return rows.map(row => ({
+      id: row.id,
+      title: row.title,
+      company: row.company,
+      location: row.location,
+      description: row.description,
+      data: {
+        technology: row.technologies.split(','),
+        modality: row.modality,
+        level: row.level
+      }
+    }))
+
+    // return { 
+    //   total: filteredJobs.length, 
+    //   limitNumber: limitNumber,
+    //   offsetNumber: offsetNumber,
+    //   results: paginatedJobs.length,
+    //   jobs: paginatedJobs
+    // }
   }
 
   static async getById(id) {
-    const job = jobs.find(job => job.id === Number(id))
-
+    const job = jobs.find(job => job.id === id)
+    
     return job
   }
 

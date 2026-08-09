@@ -1,5 +1,6 @@
 import { JobModel } from "../models/job.js"
 
+
 export class JobController {
   static async getAll(req, res) {
     const { text, type, level, limit, offset, technology } = req.query
